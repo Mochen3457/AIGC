@@ -1,0 +1,151 @@
+{
+    "prompt":  {
+                   "5":  {
+                             "inputs":  {
+                                            "vae_name":  "wan2.2_vae.safetensors"
+                                        },
+                             "class_type":  "VAELoader"
+                         },
+                   "11":  {
+                              "inputs":  {
+                                             "samples":  [
+                                                             "10",
+                                                             0
+                                                         ],
+                                             "vae":  [
+                                                         "5",
+                                                         0
+                                                     ]
+                                         },
+                              "class_type":  "VAEDecode"
+                          },
+                   "10":  {
+                              "inputs":  {
+                                             "denoise":  1,
+                                             "seed":  20261207,
+                                             "negative":  [
+                                                              "8",
+                                                              0
+                                                          ],
+                                             "cfg":  5,
+                                             "sampler_name":  "euler",
+                                             "latent_image":  [
+                                                                  "9",
+                                                                  0
+                                                              ],
+                                             "scheduler":  "simple",
+                                             "model":  [
+                                                           "4",
+                                                           0
+                                                       ],
+                                             "steps":  25,
+                                             "positive":  [
+                                                              "7",
+                                                              0
+                                                          ]
+                                         },
+                              "class_type":  "KSampler"
+                          },
+                   "1":  {
+                             "inputs":  {
+                                            "file":  "splash_src.mp4"
+                                        },
+                             "class_type":  "LoadVideo"
+                         },
+                   "7":  {
+                             "inputs":  {
+                                            "clip":  [
+                                                         "6",
+                                                         0
+                                                     ],
+                                            "text":  "严格保持参考首帧中主体的外观、动作与画风不变，水平扩展为4:3宽构图：左右两侧自然延展中国风园林庭院——白墙黛瓦亭台屋檐、圆形月洞门、太湖石假山、荷塘镇微波、翠竹与红梅自两侧探入、远处石灯笼与曲折回廊；空中光尘与飘落花瓣缓越画面，假山脚下薄雾流动，暖金夕阳自右上斜射穿过竹叶形成丁达尔光束；主体清晰突出，背景浅景深但细节分明；国风美学，电影感构图，4K质感，边缘无黑边无接缝。运动：主体保持原动作，花瓣光尘缓慢飘动，水面微波，薄雾流动，竹枝檐铃轻摆，镜头极缓慢推近。"
+                                        },
+                             "class_type":  "CLIPTextEncode"
+                         },
+                   "2":  {
+                             "inputs":  {
+                                            "video":  [
+                                                          "1",
+                                                          0
+                                                      ]
+                                        },
+                             "class_type":  "GetVideoComponents"
+                         },
+                   "9":  {
+                             "inputs":  {
+                                            "batch_size":  1,
+                                            "width":  960,
+                                            "vae":  [
+                                                        "5",
+                                                        0
+                                                    ],
+                                            "length":  81,
+                                            "start_image":  [
+                                                                "3",
+                                                                0
+                                                            ],
+                                            "height":  720
+                                        },
+                             "class_type":  "Wan22ImageToVideoLatent"
+                         },
+                   "13":  {
+                              "inputs":  {
+                                             "format":  "auto",
+                                             "filename_prefix":  "splash_garden",
+                                             "video":  [
+                                                           "12",
+                                                           0
+                                                       ]
+                                         },
+                              "class_type":  "SaveVideo"
+                          },
+                   "12":  {
+                              "inputs":  {
+                                             "images":  [
+                                                            "11",
+                                                            0
+                                                        ],
+                                             "fps":  [
+                                                         "2",
+                                                         2
+                                                     ]
+                                         },
+                              "class_type":  "CreateVideo"
+                          },
+                   "8":  {
+                             "inputs":  {
+                                            "clip":  [
+                                                         "6",
+                                                         0
+                                                     ],
+                                            "text":  "模糊，低分辨率，变形，畸变，多余肢体，手部崩坏，面部崩坏，闪烁，跳帧，文字，水印，logo，字幕，黑边，边框，分屏，镜头突变，画风改变，写实真人感，过度饱和，噪点，伪影"
+                                        },
+                             "class_type":  "CLIPTextEncode"
+                         },
+                   "4":  {
+                             "inputs":  {
+                                            "unet_name":  "wan2.2_ti2v_5B_fp16.safetensors",
+                                            "weight_dtype":  "default"
+                                        },
+                             "class_type":  "UNETLoader"
+                         },
+                   "3":  {
+                             "inputs":  {
+                                            "batch_index":  0,
+                                            "length":  1,
+                                            "image":  [
+                                                          "2",
+                                                          0
+                                                      ]
+                                        },
+                             "class_type":  "ImageFromBatch"
+                         },
+                   "6":  {
+                             "inputs":  {
+                                            "clip_name":  "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+                                            "type":  "wan"
+                                        },
+                             "class_type":  "CLIPLoader"
+                         }
+               }
+}

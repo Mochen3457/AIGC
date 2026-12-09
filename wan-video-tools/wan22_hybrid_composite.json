@@ -1,0 +1,13 @@
+{
+  "1": { "class_type": "LoadImage", "inputs": { "image": "splash_hy2_ref.png" } },
+  "2": { "class_type": "VAELoader", "inputs": { "vae_name": "wan2.2_vae.safetensors" } },
+  "3": { "class_type": "CLIPLoader", "inputs": { "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan" } },
+  "4": { "class_type": "CLIPTextEncode", "inputs": { "clip": ["3", 0], "text": "画面中央的少女与参考图完全一致（蓝白花饰、白蓝相间中式旗袍裙、白手套、蝴蝶配饰），保持原姿势与动作；她身处中国风园林庭院之中，左右两侧园林背景与参考图一致：白墙黛瓦亭台屋檐、圆形月洞门、太湖石假山、荷塘镇微波、翠竹红梅、石灯笼、飘落花瓣与光尘、薄雾流动、暖金夕阳丁达尔光束；仅允许花瓣、光尘、水面、薄雾、发丝服饰轻微自然运动与细节增益，构图与背景结构不变；横向宽幅，国风美学，电影感，4K质感，无黑边无接缝。" } },
+  "5": { "class_type": "CLIPTextEncode", "inputs": { "clip": ["3", 0], "text": "模糊，低分辨率，变形，畸变，多余肢体，手部崩坏，面部崩坏，黑边，边框，镜像复制，重影，分屏，镜头突变，画风改变，写实真人感，过度饱和，噪点，伪影，发色改变，服装改变，人物改变，背景结构改变" } },
+  "6": { "class_type": "UNETLoader", "inputs": { "unet_name": "wan2.2_ti2v_5B_fp16.safetensors", "weight_dtype": "default" } },
+  "7": { "class_type": "Wan22ImageToVideoLatent", "inputs": { "vae": ["2", 0], "width": 960, "height": 720, "length": 81, "batch_size": 1, "start_image": ["1", 0] } },
+  "8": { "class_type": "KSampler", "inputs": { "model": ["6", 0], "positive": ["4", 0], "negative": ["5", 0], "latent_image": ["7", 0], "seed": 20261211, "steps": 25, "cfg": 5.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0 } },
+  "9": { "class_type": "VAEDecode", "inputs": { "samples": ["8", 0], "vae": ["2", 0] } },
+  "10": { "class_type": "CreateVideo", "inputs": { "images": ["9", 0], "fps": 16 } },
+  "11": { "class_type": "SaveVideo", "inputs": { "video": ["10", 0], "filename_prefix": "splash_hy2", "format": "auto" } }
+}
