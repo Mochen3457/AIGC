@@ -1,9 +1,21 @@
-﻿# Strata 启动台 - WPF 统一启动器 (无外部依赖)
+﻿# Strata 启动台 V0.1 - WPF 统一启动器 (无外部依赖)
+# V0.1: 播完背景=真·最后一帧(去除120ms回跳的停顿感) + 任务栏图标=扇影少女(Window.Icon手动ICO解包)
 # 开屏播放启动视频(全幅无边框) -> 末段卡片同步滑入 -> 播完冻结末帧作背景
 # 点击卡片隐藏窗口拉起启动器, 启动台保留; X 按钮: 有模型在跑先确认(连模型一起关); - 最小化
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
+
+# ---------- V0.1: 独立任务栏身份 (AppUserModelID) ----------
+# powershell.exe 宿主默认把窗口归入 PowerShell 任务栏组, 组按钮图标=进程注册图标(PowerShell 徽标),
+# 单设 Window.Icon 不生效; 显式设 AUMID 让启动台拥有独立任务栏按钮, 按钮图标回落到窗口图标(扇影少女)。
+try {
+    Add-Type -Namespace Win32 -Name HubAumid -MemberDefinition @'
+[DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+public static extern int SetCurrentProcessExplicitAppUserModelID(string appID);
+'@
+    [Win32.HubAumid]::SetCurrentProcessExplicitAppUserModelID('Strata.Hub') | Out-Null
+} catch {}
 
 # ---------- 单实例保护: 重复双击只聚焦已有窗口 ----------
 try {
@@ -189,6 +201,39 @@ try {
 $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 
+# ---------- 任务栏/窗口图标 (V0.1) ----------
+# 桌面快捷方式 .lnk 的图标只管资源管理器; 运行中窗口的任务栏按钮取 Window.Icon,
+# 未设置时回落到宿主 powershell.exe 的默认图标(用户看到的就是 PowerShell 徽标)。
+# PS5.1 雷区: IconBitmapDecoder 必炸(无 BitmapCacheMode 枚举) → 手动解析 ICO 目录取 PNG payload。
+$script:icoStreams = @()
+function Load-IcoSource([string]$path) {
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    $count = [BitConverter]::ToUInt16($bytes, 4)   # V0.1 fix: count 在 offset 4; offset 2 是 type 字段(读出=1 会只取 16x16 首帧)
+    $bestW = 0; $bestSize = 0; $bestOff = 0
+    for ($i = 0; $i -lt $count; $i++) {
+        $e = 6 + $i * 16
+        $w = $bytes[$e]; if ($w -eq 0) { $w = 256 }
+        $size = [BitConverter]::ToUInt32($bytes, $e + 8)
+        $off = [BitConverter]::ToUInt32($bytes, $e + 12)
+        if (($w * $w) -gt ($bestW * $bestW)) { $bestW = $w; $bestSize = $size; $bestOff = $off }
+    }
+    if ($bestSize -le 0) { return $null }
+    $payload = New-Object 'byte[]' $bestSize
+    [Array]::Copy($bytes, $bestOff, $payload, 0, $bestSize)
+    $ms = New-Object System.IO.MemoryStream(,$payload)
+    $img = New-Object System.Windows.Media.Imaging.BitmapImage
+    $img.BeginInit(); $img.StreamSource = $ms; $img.EndInit(); $img.Freeze()
+    $script:icoStreams += $ms
+    return $img
+}
+try {
+    $icoPath = Join-Path $env:USERPROFILE 'Strata\icons\desktop\strata-hub.ico'
+    if (Test-Path -LiteralPath $icoPath) {
+        $hubIcon = Load-IcoSource $icoPath
+        if ($hubIcon) { $window.Icon = $hubIcon }
+    }
+} catch {}
+
 # ---------- 数据 ----------
 $lnks = @(
     (Join-Path $env:USERPROFILE 'Desktop\Qwen4 · Q4_K_XL · Strata.lnk'),
@@ -368,7 +413,9 @@ if (Test-Path -LiteralPath $videoPath) {
         } catch { Show-Cards }
     })
     $vid.Add_MediaEnded({
-        try { $vid.Position = $vid.Position - [TimeSpan]::FromMilliseconds(120); $vid.Pause() } catch {}
+        # V0.1: 不再回跳 120ms —— 回跳会把定格画面拽回"末帧之前", 与播放终点不是同一帧,
+        # 产生明显的停顿感。MediaEnded 后 MediaElement 天然保留真·最后一帧作背景, Pause 仅保险停钟。
+        try { $args[0].Pause() } catch {}
         Show-Cards
     })
     $vid.Play()
@@ -463,7 +510,7 @@ function Show-CloseConfirm {
 function HubLog([string]$msg) {
     try { Add-Content -Path (Join-Path $env:USERPROFILE 'Strata\splash\hub_debug.log') -Value ("{0} {1}" -f (Get-Date -Format 'HH:mm:ss.fff'), $msg) -Encoding utf8 } catch {}
 }
-HubLog ("hub started, running-at-start=" + (Test-ModelRunning))
+HubLog ("hub V0.1 started, running-at-start=" + (Test-ModelRunning))
 
 $window.FindName('closeBtn').Add_Click({
     HubLog 'X clicked'
