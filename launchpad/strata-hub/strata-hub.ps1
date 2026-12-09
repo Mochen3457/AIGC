@@ -1,5 +1,6 @@
 ﻿# Strata 启动台 V0.1 - WPF 统一启动器 (无外部依赖)
 # V0.1: 播完背景=真·最后一帧(去除120ms回跳的停顿感) + 任务栏图标=扇影少女(Window.Icon手动ICO解包)
+# V0.1: 窗口放大至 832x512(用户指定: Running 标签挡背景角色眼睛; 卡片区保持原位不动)
 # 开屏播放启动视频(全幅无边框) -> 末段卡片同步滑入 -> 播完冻结末帧作背景
 # 点击卡片隐藏窗口拉起启动器, 启动台保留; X 按钮: 有模型在跑先确认(连模型一起关); - 最小化
 Add-Type -AssemblyName PresentationFramework
@@ -35,12 +36,12 @@ try {
     }
 } catch {}
 
-# 窗口 671x413 原 footprint (宽高比 1.625 与视频 exact 匹配, 零黑边)
+# 窗口 832x512 (V0.1 用户指定放大; 宽高比 1.625 与视频 exact 匹配, 零黑边)
 [xml]$xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        Width="671" Height="413" WindowStartupLocation="CenterScreen"
+        Width="832" Height="512" WindowStartupLocation="CenterScreen"
         Title="Strata 启动台" Focusable="True">
   <Border x:Name="rootBorder" CornerRadius="18" Background="#FF141420" BorderThickness="0">
     <Grid>
@@ -49,7 +50,7 @@ try {
           <DrawingBrush Stretch="Fill">
             <DrawingBrush.Drawing>
               <GeometryDrawing Brush="White"
-                Geometry="M 18,0 L 653,0 Q 671,0 671,18 L 671,395 Q 671,413 653,413 L 18,413 Q 0,413 0,395 L 0,18 Q 0,0 18,0 Z"/>
+                Geometry="M 18,0 L 814,0 Q 832,0 832,18 L 832,494 Q 832,512 814,512 L 18,512 Q 0,512 0,494 L 0,18 Q 0,0 18,0 Z"/>
             </DrawingBrush.Drawing>
           </DrawingBrush>
         </MediaElement.OpacityMask>
