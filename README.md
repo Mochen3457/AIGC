@@ -6,18 +6,21 @@
 
 ```
 AIGC/
-├── README.md              ← 你在这里
-├── strata-hub/            Strata 启动台: 无边界 WPF 统一启动器 (开屏视频 + 四模型卡片)
-│   ├── README.md          启动器完整文档 (人类 & AI 双友好)
-│   ├── strata-hub.ps1     主程序 (PowerShell 5.1 + WPF, 零外部依赖)
-│   ├── strata-hub.vbs     静默启动包装 (消除控制台黑框)
-│   ├── icons/             启动台桌面快捷方式图标
-│   └── splash/            开屏启动视频 (1248x768)
-├── icon-studio/           Strata 启动器图标生成/重绘工具 (Python + Pillow)
-│   └── README.md
-└── wan-video-tools/       Wan2.2 视频生成 ComfyUI 工作流 JSON (API 直投)
-    └── README.md
+├── README.md              ← 你在这里 (工坊总览)
+└── launchpad/             启动台生态 (启动器相关作品 collection)
+    ├── README.md          生态导览
+    ├── strata-hub/        Strata 启动台: 无边界 WPF 统一启动器 (开屏视频 + 四模型卡片)
+    │   ├── README.md      启动器完整文档 (人类 & AI 双友好)
+    │   ├── strata-hub.ps1 主程序 (PowerShell 5.1 + WPF, 零外部依赖)
+    │   ├── strata-hub.vbs 静默启动包装 (消除控制台黑框)
+    │   ├── icons/         启动台桌面快捷方式图标
+    │   └── splash/        开屏启动视频 (1248x768)
+    ├── icon-studio/       Strata 启动器图标生成/重绘工具 (Python + Pillow)
+    └── wan-video-tools/   Wan2.2 视频生成 ComfyUI 工作流 JSON (API 直投)
 ```
+
+> 工坊目录哲学：根目录是货架，一个作品（族）一个专属文件夹~
+> 未来**非启动台**的小东西在根目录开新格子，互不堆积。
 
 ## For AI Assistants (给下载者的 AI 看)
 
