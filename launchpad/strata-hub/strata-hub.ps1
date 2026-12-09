@@ -1,4 +1,5 @@
-﻿# Strata 启动台 V0.2.1 - WPF 统一启动器 (无外部依赖)
+﻿# Strata 启动台 V0.2.2 - WPF 统一启动器 (无外部依赖)
+# V0.2.2: 最小化唤回修复(互斥救援改 EnumWindows 按标题匹配+恢复重合成保险+最小化tooltip救援提示)
 # V0.2.1: 停止按键重设计(玻璃拟态同卡片族+矢量停止块+悬停暖红+无模型时半透明affordance)
 # V0.2: 胶囊改全局周期刷新(修复模型加载慢于20s时Waiting永不更新) + 右下角"停止模型"按键(只停模型不关台)
 # V0.1: 播完背景=真·最后一帧(去除120ms回跳的停顿感) + 任务栏图标=扇影少女(Window.Icon手动ICO解包)
@@ -22,14 +23,31 @@ public static extern int SetCurrentProcessExplicitAppUserModelID(string appID);
 
 # ---------- 单实例保护: 重复双击只聚焦已有窗口 ----------
 try {
+    # V0.2.2: 唤回旧窗口改用 EnumWindows 按标题匹配 —— 实测本机 FindWindow 对中文标题
+    # 返回 0 而 EnumWindows 能看到同一窗口(环境级怪癖), 单实例互斥的"再双击快捷方式唤回"
+    # 救援路径因此曾经空转; EnumWindows 路径实机验证可靠。
     Add-Type -Namespace Win32 -Name HubSingleton -MemberDefinition @'
-[DllImport("user32.dll")] public static extern System.IntPtr FindWindow(string cls, string title);
+public delegate bool EnumWindowsProc(System.IntPtr h, System.IntPtr l);
+[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(System.IntPtr h, System.Text.StringBuilder sb, int n);
+[DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, System.IntPtr l);
 [DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);
 '@
     $script:hubMutex = New-Object System.Threading.Mutex($false, 'StrataHubSingleton')
     if (-not $script:hubMutex.WaitOne(0)) {
-        $hwnd = [Win32.HubSingleton]::FindWindow($null, 'Strata 启动台')
+        $script:rescueHwnd = [IntPtr]::Zero
+        $script:rescueTitle = 'Strata 启动台'
+        $cb = [Win32.HubSingleton+EnumWindowsProc]{
+            param($h, $l)
+            try {
+                $sb = New-Object System.Text.StringBuilder 256
+                [Win32.HubSingleton]::GetWindowTextW($h, $sb, 256) | Out-Null
+                if ($sb.ToString() -eq $script:rescueTitle) { $script:rescueHwnd = $h; return $false }
+            } catch {}
+            return $true
+        }
+        [Win32.HubSingleton]::EnumWindows($cb, [IntPtr]::Zero) | Out-Null
+        $hwnd = $script:rescueHwnd
         if ($hwnd -ne [IntPtr]::Zero) {
             [Win32.HubSingleton]::ShowWindow($hwnd, 9) | Out-Null    # SW_RESTORE
             [Win32.HubSingleton]::SetForegroundWindow($hwnd) | Out-Null
@@ -74,7 +92,7 @@ try {
         </TextBlock>
         <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
           <Button x:Name="minBtn" Width="36" Height="36" Content="—" FontSize="16" Foreground="#FFB8B8CC"
-                  Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="最小化" Margin="0,0,8,0">
+                  Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="最小化 (任务栏点不醒时, 双击桌面快捷方式可唤回)" Margin="0,0,8,0">
             <Button.Template>
               <ControlTemplate TargetType="Button">
                 <Border x:Name="cb" CornerRadius="8" Background="{TemplateBinding Background}">
@@ -445,6 +463,20 @@ $window.FindName('titleLabel').Add_MouseLeftButtonDown({ $window.DragMove() })
 # 视频空白区域整块可拖拽移动窗口 (卡片/按钮自有点击, 不会触发)
 $window.FindName('vid').Add_MouseLeftButtonDown({ $window.DragMove() })
 $window.FindName('minBtn').Add_Click({ $window.WindowState = [System.Windows.WindowState]::Minimized })
+# ---------- V0.2.2: 恢复时强制重合成+前置 (层叠窗口最小化恢复可能丢表面/失焦) ----------
+$script:wasMinimized = $false
+$window.Add_StateChanged({
+    try {
+        $w = $args[0]
+        if ($w.WindowState -eq [System.Windows.WindowState]::Minimized) {
+            $script:wasMinimized = $true
+        } elseif ($script:wasMinimized) {
+            $script:wasMinimized = $false
+            $w.Topmost = $true; $w.Topmost = $false
+            $w.Activate()
+        }
+    } catch {}
+})
 # ---------- 自定义暗色确认弹窗 (与启动台同色调, 无角色无图标) ----------
 $script:dlgResult = 'No'
 function Show-CloseConfirm {
@@ -520,7 +552,7 @@ function Show-CloseConfirm {
 function HubLog([string]$msg) {
     try { Add-Content -Path (Join-Path $env:USERPROFILE 'Strata\splash\hub_debug.log') -Value ("{0} {1}" -f (Get-Date -Format 'HH:mm:ss.fff'), $msg) -Encoding utf8 } catch {}
 }
-HubLog ("hub V0.2.1 started, running-at-start=" + (Test-ModelRunning))
+HubLog ("hub V0.2.2 started, running-at-start=" + (Test-ModelRunning))
 
 # ---------- V0.2: 胶囊全局周期刷新 (修复: 模型加载慢于20s时 Waiting 胶囊永不更新) ----------
 $script:hintOrig = $window.FindName('hintLabel').Text
