@@ -1,4 +1,5 @@
-﻿# Strata 启动台 V0.1 - WPF 统一启动器 (无外部依赖)
+﻿# Strata 启动台 V0.2 - WPF 统一启动器 (无外部依赖)
+# V0.2: 胶囊改全局周期刷新(修复模型加载慢于20s时Waiting永不更新) + 右下角"停止模型"按键(只停模型不关台)
 # V0.1: 播完背景=真·最后一帧(去除120ms回跳的停顿感) + 任务栏图标=扇影少女(Window.Icon手动ICO解包)
 # V0.1: 窗口放大至 832x512(用户指定: Running 标签挡背景角色眼睛; 卡片区保持原位不动)
 # 开屏播放启动视频(全幅无边框) -> 末段卡片同步滑入 -> 播完冻结末帧作背景
@@ -193,6 +194,13 @@ try {
             </Grid>
           </Border>
         </Grid>
+        <Border x:Name="stopBtn" Grid.Row="3" CornerRadius="10" Background="#FF2A2A3E" Padding="12,6" Margin="0,8,0,0"
+                HorizontalAlignment="Right" Cursor="Hand" ToolTip="只停止当前运行的模型服务, 启动台保留">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="■" Foreground="#FFE07070" FontSize="11" VerticalAlignment="Center"/>
+            <TextBlock Text=" 停止模型" Foreground="#FFE8E8F0" FontSize="12" VerticalAlignment="Center" Margin="4,0,0,0"/>
+          </StackPanel>
+        </Border>
       </Grid>
     </Grid>
   </Border>
@@ -357,14 +365,9 @@ for ($i = 0; $i -lt 4; $i++) {
             }
             $sub.Text = '已启动 ✓ 启动台保留'
             $sub.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FF7EE2A8')
-            # 服务器起来需要几秒: 延迟刷新 Running/Waiting 胶囊
-            foreach ($ms in @(1500, 4000, 9000, 20000)) {
-                $bt = New-Object System.Windows.Threading.DispatcherTimer
-                $bt.Interval = New-Object System.TimeSpan(0,0,0,0,$ms)
-                # Tick 委托看不见局部 $bt: 用事件 sender($args[0]) 自停
-                $bt.Add_Tick({ try { $args[0].Stop(); Update-RunningBadges } catch {} })
-                $bt.Start()
-            }
+            # V0.2: 延迟刷新一次性定时器(1.5/4/9/20s)移除 —— 模型加载慢于20s时胶囊会永久停在Waiting;
+            # 改由全局周期定时器(见文件尾 badgeTimer)每4s刷新, 点击处仅立即刷一次
+            Update-RunningBadges
         } catch { $sub.Text = '启动失败: ' + $_.Exception.Message }
         # 不再关闭窗口: 启动台保留
     })
@@ -511,7 +514,41 @@ function Show-CloseConfirm {
 function HubLog([string]$msg) {
     try { Add-Content -Path (Join-Path $env:USERPROFILE 'Strata\splash\hub_debug.log') -Value ("{0} {1}" -f (Get-Date -Format 'HH:mm:ss.fff'), $msg) -Encoding utf8 } catch {}
 }
-HubLog ("hub V0.1 started, running-at-start=" + (Test-ModelRunning))
+HubLog ("hub V0.2 started, running-at-start=" + (Test-ModelRunning))
+
+# ---------- V0.2: 胶囊全局周期刷新 (修复: 模型加载慢于20s时 Waiting 胶囊永不更新) ----------
+$script:hintOrig = $window.FindName('hintLabel').Text
+$script:badgeTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:badgeTimer.Interval = New-Object System.TimeSpan(0,0,0,0,4)
+# Tick 零闭包: 只调全局函数
+$script:badgeTimer.Add_Tick({ try { Update-RunningBadges } catch {} })
+$script:badgeTimer.Start()
+
+# ---------- V0.2: 右下角"停止模型"按键 (只停模型服务, 启动台保留) ----------
+function Show-HintTemp([string]$msg) {
+    $hint = $window.FindName('hintLabel')
+    $hint.Text = $msg
+    $script:hintLabelRef = $hint
+    $bt = New-Object System.Windows.Threading.DispatcherTimer
+    $bt.Interval = New-Object System.TimeSpan(0,0,0,0,2500)
+    # Tick 零闭包: sender 自停 + 还原提示文案
+    $bt.Add_Tick({ try { $args[0].Stop(); $script:hintLabelRef.Text = $script:hintOrig } catch {} })
+    $bt.Start()
+}
+$window.FindName('stopBtn').Add_MouseEnter({ try { $args[0].Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FF4A2A30') } catch {} })
+$window.FindName('stopBtn').Add_MouseLeave({ try { $args[0].Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FF2A2A3E') } catch {} })
+$window.FindName('stopBtn').Add_MouseLeftButtonDown({
+    try {
+        $run = Get-RunningCards
+        if ($run.Count -eq 0) {
+            Show-HintTemp '没有模型在运行'
+        } else {
+            Stop-Models
+            Show-HintTemp '已停止模型服务, 启动台保留'
+            Update-RunningBadges
+        }
+    } catch {}
+})
 
 $window.FindName('closeBtn').Add_Click({
     HubLog 'X clicked'
