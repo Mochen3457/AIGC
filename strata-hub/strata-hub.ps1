@@ -191,10 +191,10 @@ $window = [Windows.Markup.XamlReader]::Load($reader)
 
 # ---------- 数据 ----------
 $lnks = @(
-    'C:\Users\Mochen\Desktop\Qwen4 · Q4_K_XL · Strata.lnk',
-    'C:\Users\Mochen\Desktop\Qwen4 · Q4_K_XL · Strata (GPU1).lnk',
-    'C:\Users\Mochen\Desktop\Qwen3.8 · Q4_K_XL · Strata.lnk',
-    'C:\Users\Mochen\Desktop\Qwen3.8 · Q4_K_XL · Strata x1.5.lnk'
+    (Join-Path $env:USERPROFILE 'Desktop\Qwen4 · Q4_K_XL · Strata.lnk'),
+    (Join-Path $env:USERPROFILE 'Desktop\Qwen4 · Q4_K_XL · Strata (GPU1).lnk'),
+    (Join-Path $env:USERPROFILE 'Desktop\Qwen3.8 · Q4_K_XL · Strata.lnk'),
+    (Join-Path $env:USERPROFILE 'Desktop\Qwen3.8 · Q4_K_XL · Strata x1.5.lnk')
 )
 $subs = @(
     '双卡 · 端口 8100 · 上下文 1M (启动可选 8K~1M)',
@@ -202,7 +202,7 @@ $subs = @(
     '双卡 · 端口 8000 · 上下文 256K',
     '双卡 · 端口 8000 · 上下文 256K'
 )
-$videoPath = 'C:\Users\Mochen\Strata\splash\splash_wide.mp4'
+$videoPath = Join-Path $env:USERPROFILE 'Strata\splash\splash_wide.mp4'
 
 
 
@@ -461,7 +461,7 @@ function Show-CloseConfirm {
     return $script:dlgResult
 }
 function HubLog([string]$msg) {
-    try { Add-Content -Path 'C:\Users\Mochen\Strata\splash\hub_debug.log' -Value ("{0} {1}" -f (Get-Date -Format 'HH:mm:ss.fff'), $msg) -Encoding utf8 } catch {}
+    try { Add-Content -Path (Join-Path $env:USERPROFILE 'Strata\splash\hub_debug.log') -Value ("{0} {1}" -f (Get-Date -Format 'HH:mm:ss.fff'), $msg) -Encoding utf8 } catch {}
 }
 HubLog ("hub started, running-at-start=" + (Test-ModelRunning))
 

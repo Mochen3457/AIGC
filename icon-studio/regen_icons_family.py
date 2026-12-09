@@ -10,8 +10,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 S = 512
-SRC_IMG = Path(r"C:\Users\Mochen\Strata\icons\src\qwen-sisters.jpg")
-DESK = Path(r"C:\Users\Mochen\Strata\icons\desktop")
+SRC_IMG = Path.home() / "Strata" / "icons" / "src" / "qwen-sisters.jpg"
+DESK = Path.home() / "Strata" / "icons" / "desktop"
 FONT = r"C:\Windows\Fonts\seguisb.ttf"
 FONT_I = r"C:\Windows\Fonts\seguisbi.ttf"
 PREVIEW_DIR = Path(r"C:\Workspace\AL")

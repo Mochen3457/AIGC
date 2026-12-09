@@ -4,8 +4,10 @@ import struct, io, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-SRC = r'C:\Users\Mochen\Strata\icons\desktop\qwen4-q4-xl-r5.ico'
-DST = r'C:\Users\Mochen\Strata\icons\desktop\qwen4-q4-xl-r5-gpu1.ico'
+from pathlib import Path as _P
+_DESK = _P.home() / 'Strata' / 'icons' / 'desktop'
+SRC = str(_DESK / 'qwen4-q4-xl-r5.ico')
+DST = str(_DESK / 'qwen4-q4-xl-r5-gpu1.ico')
 PREVIEW = r'C:\Workspace\AL\gpu1-icon-preview.png'
 SCALE = 1.2
 SS = 4  # 超采样

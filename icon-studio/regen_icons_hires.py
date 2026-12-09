@@ -7,10 +7,12 @@ from io import BytesIO
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
-OUT = Path(r'C:\Users\Mochen\Strata\icons\desktop')
-SRC_GOLDEN = Path(r'C:\Users\Mochen\Documents\deepseek-harness\default-workspace\outputs\avatar_wide_golden.png')
-SRC_SCRATCH = Path(r'C:\Users\Mochen\Documents\deepseek-harness\default-workspace\outputs\avatar_wide_scratch.png')
-SRC_FAN = Path(r'C:\Users\Mochen\Documents\deepseek-harness\default-workspace\outputs\refs\ref1_fan.png')
+_H = Path.home()
+OUT = _H / 'Strata' / 'icons' / 'desktop'
+_O = _H / 'Documents' / 'deepseek-harness' / 'default-workspace' / 'outputs'
+SRC_GOLDEN = _O / 'avatar_wide_golden.png'
+SRC_SCRATCH = _O / 'avatar_wide_scratch.png'
+SRC_FAN = _O / 'refs' / 'ref1_fan.png'
 FONT = r'C:\Windows\Fonts\seguisb.ttf'
 FONT_I = r'C:\Windows\Fonts\seguisbi.ttf'
 PURPLE = (95, 57, 232); BLUE = (37, 99, 235); GREEN = (54, 209, 152); NAVY = (16, 20, 34); WHITE = (255, 255, 255)

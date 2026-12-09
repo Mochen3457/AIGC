@@ -1,2 +1,2 @@
-Set ws = CreateObject("Wscript.Shell")
-ws.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""C:\Users\Mochen\Strata\bin\strata-hub.ps1""", 0, False
+Set ws = CreateObject("WScript.Shell")
+ws.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File """ & ws.ExpandEnvironmentStrings("%USERPROFILE%") & "\Strata\bin\strata-hub.ps1""", 0, False
