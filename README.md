@@ -1,11 +1,11 @@
-# mochen-workshop
+# AIGC
 
-Mochen 的小工具工坊~ 存放围绕 Strata 本地模型生态做的小玩意：启动台、图标生成工具、Wan2.2 视频工作流等。每个目录自带 README，独立可用。
+Mochen 的 AIGC 小工具工坊~ 存放围绕 Strata 本地模型生态做的小玩意：启动台、图标生成工具、Wan2.2 视频工作流等。每个目录自带 README，独立可用。
 
 ## 目录结构
 
 ```
-mochen-workshop/
+AIGC/
 ├── README.md              ← 你在这里
 ├── strata-hub/            Strata 启动台: 无边界 WPF 统一启动器 (开屏视频 + 四模型卡片)
 │   ├── README.md          启动器完整文档 (人类 & AI 双友好)
