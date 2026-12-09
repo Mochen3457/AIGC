@@ -1,4 +1,5 @@
-﻿# Strata 启动台 V0.2 - WPF 统一启动器 (无外部依赖)
+﻿# Strata 启动台 V0.2.1 - WPF 统一启动器 (无外部依赖)
+# V0.2.1: 停止按键重设计(玻璃拟态同卡片族+矢量停止块+悬停暖红+无模型时半透明affordance)
 # V0.2: 胶囊改全局周期刷新(修复模型加载慢于20s时Waiting永不更新) + 右下角"停止模型"按键(只停模型不关台)
 # V0.1: 播完背景=真·最后一帧(去除120ms回跳的停顿感) + 任务栏图标=扇影少女(Window.Icon手动ICO解包)
 # V0.1: 窗口放大至 832x512(用户指定: Running 标签挡背景角色眼睛; 卡片区保持原位不动)
@@ -194,11 +195,13 @@ try {
             </Grid>
           </Border>
         </Grid>
-        <Border x:Name="stopBtn" Grid.Row="3" CornerRadius="10" Background="#FF2A2A3E" Padding="12,6" Margin="0,8,0,0"
-                HorizontalAlignment="Right" Cursor="Hand" ToolTip="只停止当前运行的模型服务, 启动台保留">
+        <Border x:Name="stopBtn" Grid.Row="3" CornerRadius="10" Background="#7F101018" BorderBrush="#26FFFFFF" BorderThickness="1"
+                Padding="10,5" Margin="0,8,0,0" HorizontalAlignment="Right" Cursor="Hand"
+                ToolTip="只停止当前运行的模型服务, 启动台保留">
+          <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="0" Color="Black" Opacity="0.55"/></Border.Effect>
           <StackPanel Orientation="Horizontal">
-            <TextBlock Text="■" Foreground="#FFE07070" FontSize="11" VerticalAlignment="Center"/>
-            <TextBlock Text=" 停止模型" Foreground="#FFE8E8F0" FontSize="12" VerticalAlignment="Center" Margin="4,0,0,0"/>
+            <Border x:Name="stopGlyph" Width="9" Height="9" CornerRadius="2" Background="#FFE07070" VerticalAlignment="Center"/>
+            <TextBlock Text=" 停止模型" Foreground="#FFE8E8F0" FontSize="12" VerticalAlignment="Center" Margin="7,0,0,0"/>
           </StackPanel>
         </Border>
       </Grid>
@@ -317,6 +320,9 @@ function Update-RunningBadges {
                 $pill.Visibility = [System.Windows.Visibility]::Collapsed
             }
         }
+        # V0.2.1: affordance —— 无模型在跑时停止按键半透明, 有跑则全亮
+        $stop = $window.FindName('stopBtn')
+        if ($stop) { $stop.Opacity = 0.45; if ($set.Count -gt 0) { $stop.Opacity = 1.0 } }
     } catch {}
 }
 function Stop-Models {
@@ -514,7 +520,7 @@ function Show-CloseConfirm {
 function HubLog([string]$msg) {
     try { Add-Content -Path (Join-Path $env:USERPROFILE 'Strata\splash\hub_debug.log') -Value ("{0} {1}" -f (Get-Date -Format 'HH:mm:ss.fff'), $msg) -Encoding utf8 } catch {}
 }
-HubLog ("hub V0.2 started, running-at-start=" + (Test-ModelRunning))
+HubLog ("hub V0.2.1 started, running-at-start=" + (Test-ModelRunning))
 
 # ---------- V0.2: 胶囊全局周期刷新 (修复: 模型加载慢于20s时 Waiting 胶囊永不更新) ----------
 $script:hintOrig = $window.FindName('hintLabel').Text
@@ -535,8 +541,9 @@ function Show-HintTemp([string]$msg) {
     $bt.Add_Tick({ try { $args[0].Stop(); $script:hintLabelRef.Text = $script:hintOrig } catch {} })
     $bt.Start()
 }
-$window.FindName('stopBtn').Add_MouseEnter({ try { $args[0].Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FF4A2A30') } catch {} })
-$window.FindName('stopBtn').Add_MouseLeave({ try { $args[0].Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FF2A2A3E') } catch {} })
+# V0.2.1: 悬停泛暖红(破坏性操作暗示); 常态玻璃底与卡片同族
+$window.FindName('stopBtn').Add_MouseEnter({ try { $args[0].Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#994A2A30') } catch {} })
+$window.FindName('stopBtn').Add_MouseLeave({ try { $args[0].Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#7F101018') } catch {} })
 $window.FindName('stopBtn').Add_MouseLeftButtonDown({
     try {
         $run = Get-RunningCards
