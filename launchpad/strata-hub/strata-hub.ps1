@@ -1,4 +1,6 @@
-﻿# Strata 启动台 V0.2.2 - WPF 统一启动器 (无外部依赖)
+﻿# Strata 启动台 V0.2.3 - WPF 统一启动器 (无外部依赖)
+# V0.2.3: 任务栏点击不恢复=壳层病(8组对照皆坏, 探针窗却好, 根因在hub功能面/壳层内部, 见ledger 16);
+#         改 Application.Run 非模态泵 + 全局热键 Ctrl+Alt+H 唤回(应用侧保底)
 # V0.2.2: 最小化唤回修复(互斥救援改 EnumWindows 按标题匹配+恢复重合成保险+最小化tooltip救援提示)
 # V0.2.1: 停止按键重设计(玻璃拟态同卡片族+矢量停止块+悬停暖红+无模型时半透明affordance)
 # V0.2: 胶囊改全局周期刷新(修复模型加载慢于20s时Waiting永不更新) + 右下角"停止模型"按键(只停模型不关台)
@@ -10,6 +12,8 @@ Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
 
+
+
 # ---------- V0.1: 独立任务栏身份 (AppUserModelID) ----------
 # powershell.exe 宿主默认把窗口归入 PowerShell 任务栏组, 组按钮图标=进程注册图标(PowerShell 徽标),
 # 单设 Window.Icon 不生效; 显式设 AUMID 让启动台拥有独立任务栏按钮, 按钮图标回落到窗口图标(扇影少女)。
@@ -18,7 +22,12 @@ try {
 [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
 public static extern int SetCurrentProcessExplicitAppUserModelID(string appID);
 '@
+    # V0.2.3 终配: AUMID 恢复 (扇影任务栏按钮回归); 任务栏点击恢复本机壳层非确定性不可靠,
+    # 唤回主路径 = Ctrl+Alt+H 热键 / 双击桌面快捷方式 / Alt+Tab (三者均实测有效)
     [Win32.HubAumid]::SetCurrentProcessExplicitAppUserModelID('Strata.Hub') | Out-Null
+    Add-Type -Namespace Win32 -Name HubFore -MemberDefinition @'
+[DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+'@
 } catch {}
 
 # ---------- 单实例保护: 重复双击只聚焦已有窗口 ----------
@@ -92,7 +101,7 @@ public delegate bool EnumWindowsProc(System.IntPtr h, System.IntPtr l);
         </TextBlock>
         <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
           <Button x:Name="minBtn" Width="36" Height="36" Content="—" FontSize="16" Foreground="#FFB8B8CC"
-                  Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="最小化 (任务栏点不醒时, 双击桌面快捷方式可唤回)" Margin="0,0,8,0">
+                  Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="最小化 (任务栏点不醒时: 双击桌面快捷方式或 Ctrl+Alt+H 唤回)" Margin="0,0,8,0">
             <Button.Template>
               <ControlTemplate TargetType="Button">
                 <Border x:Name="cb" CornerRadius="8" Background="{TemplateBinding Background}">
@@ -214,7 +223,7 @@ public delegate bool EnumWindowsProc(System.IntPtr h, System.IntPtr l);
           </Border>
         </Grid>
         <Border x:Name="stopBtn" Grid.Row="3" CornerRadius="10" Background="#7F101018" BorderBrush="#26FFFFFF" BorderThickness="1"
-                Padding="10,5" Margin="0,8,0,0" HorizontalAlignment="Right" Cursor="Hand"
+                Padding="10,5" Margin="0,8,0,0" HorizontalAlignment="Right" Cursor="Hand" Visibility="Collapsed"
                 ToolTip="只停止当前运行的模型服务, 启动台保留">
           <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="0" Color="Black" Opacity="0.55"/></Border.Effect>
           <StackPanel Orientation="Horizontal">
@@ -291,6 +300,31 @@ function Test-Port([int]$port) {
         return $alive
     } catch { return $false }
 }
+# V0.2.3 卡顿根治(二): 死端口探测必撞 300ms 上限(localhost 死端口不回 RST), 周期 tick 不可等;
+# 改异步探测: BeginConnect 不等, 下 tick 查 IsCompleted (tick 零等待成本); 点击/启动仍走同步 Test-Port
+$script:portState = @{}
+function Test-PortAsync([int]$port) {
+    $st = $script:portState[$port]
+    if ($st -and $st.resolved) { return $st.result }
+    if (-not $st) {
+        $c = New-Object System.Net.Sockets.TcpClient
+        $ar = $c.BeginConnect('127.0.0.1', $port, $null, $null)
+        $script:portState[$port] = @{c=$c; ar=$ar; resolved=$false; result=$false; started=(Get-Date)}
+        return $null
+    }
+    if ($st.ar.IsCompleted) {
+        $st.resolved = $true
+        try { $st.result = [bool]$st.c.Connected } catch { $st.result = $false }
+        try { $st.c.Close() } catch {}
+        return $st.result
+    }
+    if (((Get-Date) - $st.started).TotalMilliseconds -gt 1200) {
+        $st.resolved = $true; $st.result = $false
+        try { $st.c.Close() } catch {}
+        return $st.result
+    }
+    return $null
+}
 function Test-ModelRunning {
     # 端口在听 OR 服务进程存在 (服务器启动头几秒还没绑端口, 进程检测兜底)
     if ((Test-Port 8000) -or (Test-Port 8100)) { return $true }
@@ -302,24 +336,54 @@ function Test-ModelRunning {
     } catch {}
     return $false
 }
-function Get-RunningCards {
-    $set = @{}
-    $sp = @()
+# V0.2.3 卡顿修复: 周期刷新只查端口(毫秒级); CIM 卡片映射(gpu1/x1.5 判别)缓存化,
+# 仅在点击/启动/映射过期(>30s)时刷新 —— 旧版每 4s 在 UI 线程跑 Win32_Process 查询,
+# 阻塞消息泵致卡片滑入/点击卡顿 (用户反馈回归)
+$script:cardMap = $null
+$script:mapTs = [DateTime]::MinValue
+function Refresh-CardMap {
     try {
-        $sp = @(Get-CimInstance Win32_Process -Filter "Name='strata.exe' OR Name='python.exe'" -ErrorAction Stop |
+        # python-only 过滤: OR 过滤实测 454ms, 单名 90ms; strata.exe 不跑 server.py, 映射不受影响
+        $sp = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction Stop |
             Where-Object { $_.CommandLine -match 'server\.py' })
+        $map = @{8100=0; 8000=2}
+        if ($sp | Where-Object { $_.CommandLine -match 'gpu1' }) { $map[8100] = 1 }
+        if ($sp | Where-Object { $_.CommandLine -match 'x1[._]5' }) { $map[8000] = 3 }
+        $script:cardMap = $map
+        $script:mapTs = Get-Date
     } catch {}
-    if (Test-Port 8100) {
-        if ($sp | Where-Object { $_.CommandLine -match 'gpu1' }) { $set[1] = $true } else { $set[0] = $true }
+}
+# V0.2.3 卡顿根治: 4ms 间隔修正后 Test-Port 回到毫秒级(之前 300-450ms 实测系 UI 线程饱和污染);
+# CIM 映射边缘触发 (端口态变/点击/启动), python-only 过滤 (OR 过滤 454ms vs 单名 90ms)
+$script:lastPortSig = ''
+$script:lastP81 = $false
+$script:lastP80 = $false
+function Get-RunningCards([switch]$Sync) {
+    $set = @{}
+    if ($Sync) {
+        $p81 = Test-Port 8100
+        $p80 = Test-Port 8000
+        $script:lastP81 = $p81; $script:lastP80 = $p80
+    } else {
+        $a81 = Test-PortAsync 8100
+        $a80 = Test-PortAsync 8000
+        if ($null -ne $a81) { $script:lastP81 = $a81 }
+        if ($null -ne $a80) { $script:lastP80 = $a80 }
+        $p81 = $script:lastP81
+        $p80 = $script:lastP80
     }
-    if (Test-Port 8000) {
-        if ($sp | Where-Object { $_.CommandLine -match 'x1[._]5' }) { $set[3] = $true } else { $set[2] = $true }
+    $sig = ("{0}{1}" -f $p81, $p80)
+    if (($p81 -or $p80) -and (($script:cardMap -eq $null) -or ($sig -ne $script:lastPortSig))) {
+        $script:lastPortSig = $sig
+        Refresh-CardMap
     }
+    if ($p81 -and $script:cardMap) { $set[$script:cardMap[8100]] = $true }
+    if ($p80 -and $script:cardMap) { $set[$script:cardMap[8000]] = $true }
     return $set
 }
-function Update-RunningBadges {
+function Update-RunningBadges([switch]$Sync) {
     try {
-        $set = Get-RunningCards
+        $set = Get-RunningCards -Sync:$Sync
         $bc = [System.Windows.Media.BrushConverter]::new()
         for ($i = 0; $i -lt 4; $i++) {
             $pill = $window.FindName("pill$i")
@@ -375,7 +439,8 @@ for ($i = 0; $i -lt 4; $i++) {
         $sub.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FFFFB266')
         # 立刻亮黄 Waiting 胶囊
         $script:waitingCards[$idx] = $true
-        Update-RunningBadges
+        Refresh-CardMap   # 点击时强制刷新映射 (CIM 只在此处/启动跑)
+        Update-RunningBadges -Sync
         try {
             $ws = New-Object -ComObject WScript.Shell
             $sc = $ws.CreateShortcut($lnks[$idx])
@@ -404,6 +469,18 @@ function Show-Cards {
     if ($script:cardsShown) { return }
     $script:cardsShown = $true
     $window.FindName('cardsHost').Visibility = [System.Windows.Visibility]::Visible
+    # V0.2.3: 停止模型按键延迟到选项卡片滑入时才出现 (用户要求)
+    $sb = $window.FindName('stopBtn')
+    if ($sb) {
+        $sb.Visibility = [System.Windows.Visibility]::Visible
+        # 用户反馈: 按钮比卡片快 => 与卡片节奏同步淡入 (末卡 270ms 起 + 320ms 淡入, 取 600ms 起)
+        $sb.Opacity = 0
+        $sf = New-Object System.Windows.Media.Animation.DoubleAnimation
+        $sf.From = 0.0; $sf.To = 1.0
+        $sf.Duration = New-Object System.Windows.Duration([TimeSpan]::FromMilliseconds(320))
+        $sf.BeginTime = [TimeSpan]::FromMilliseconds(600)
+        $sb.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $sf)
+    }
     for ($i = 0; $i -lt 4; $i++) {
         $card = $cards[$i]
         $card.Opacity = 0
@@ -468,8 +545,16 @@ $script:wasMinimized = $false
 $window.Add_StateChanged({
     try {
         $w = $args[0]
+        # V0.2.3 仪表: 状态变更留痕 (排查任务栏恢复是否送达: 只有 Minimized 无 Normal = 壳层没发命令)
+        HubLog ("StateChanged: " + $w.WindowState)
         if ($w.WindowState -eq [System.Windows.WindowState]::Minimized) {
             $script:wasMinimized = $true
+            # V0.2.3: 最小化瞬间 ALT 键 tap —— 强制壳层交接前台; 否则 minimized 窗口霸着前台,
+            # 任务栏按钮状态机错乱, 点击不送 SC_RESTORE(实测: 日志只有 Minimized 无 Normal+错误声)
+            try {
+                [Win32.HubFore]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
+                [Win32.HubFore]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+            } catch {}
         } elseif ($script:wasMinimized) {
             $script:wasMinimized = $false
             $w.Topmost = $true; $w.Topmost = $false
@@ -552,14 +637,20 @@ function Show-CloseConfirm {
 function HubLog([string]$msg) {
     try { Add-Content -Path (Join-Path $env:USERPROFILE 'Strata\splash\hub_debug.log') -Value ("{0} {1}" -f (Get-Date -Format 'HH:mm:ss.fff'), $msg) -Encoding utf8 } catch {}
 }
-HubLog ("hub V0.2.2 started, running-at-start=" + (Test-ModelRunning))
+HubLog ("hub V0.2.3 started, running-at-start=" + (Test-ModelRunning))
 
 # ---------- V0.2: 胶囊全局周期刷新 (修复: 模型加载慢于20s时 Waiting 胶囊永不更新) ----------
 $script:hintOrig = $window.FindName('hintLabel').Text
 $script:badgeTimer = New-Object System.Windows.Threading.DispatcherTimer
-$script:badgeTimer.Interval = New-Object System.TimeSpan(0,0,0,0,4)
+$script:badgeTimer.Interval = New-Object System.TimeSpan(0,0,0,4,0)   # 4 秒! 曾误写 (0,0,0,0,4)=4ms 饱和 UI 线程 (卡顿+点击不恢复共根因, 12-10 修)
 # Tick 零闭包: 只调全局函数
-$script:badgeTimer.Add_Tick({ try { Update-RunningBadges } catch {} })
+$script:badgeTimer.Add_Tick({ try {
+    # V0.2.3 卡顿仪表: tick 耗时 >30ms 留痕 (排查周期刷新是否仍阻塞 UI 线程)
+    $swT = [System.Diagnostics.Stopwatch]::StartNew()
+    Update-RunningBadges
+    $swT.Stop()
+    if ($swT.ElapsedMilliseconds -gt 30) { HubLog ("badge tick slow: " + $swT.ElapsedMilliseconds + "ms") }
+} catch {} })
 $script:badgeTimer.Start()
 
 # ---------- V0.2: 右下角"停止模型"按键 (只停模型服务, 启动台保留) ----------
@@ -584,7 +675,7 @@ $window.FindName('stopBtn').Add_MouseLeftButtonDown({
         } else {
             Stop-Models
             Show-HintTemp '已停止模型服务, 启动台保留'
-            Update-RunningBadges
+            Update-RunningBadges -Sync
         }
     } catch {}
 })
@@ -610,10 +701,61 @@ $window.FindName('closeBtn').Add_Click({
         $window.Close()
     }
 })
-# 窗口出现时刷新一次 Running 胶囊
-Update-RunningBadges
+# 窗口出现时刷新一次 Running 胶囊 (同步探测保启动即时性)
+Update-RunningBadges -Sync
 $window.Add_KeyDown({
     if ($_.Key -eq [System.Windows.Input.Key]::Escape) { $window.Close() }
 })
 
-$window.ShowDialog() | Out-Null
+# V0.2.3: 非模态泵 —— ShowDialog 模态消息循环是本机"任务栏点击不恢复"的真凶
+# (对照实验: ShowDialog+层叠窗口败 / 非模态+层叠窗口胜 / WinForms 胜);
+# Application.Run 等效泵送, 窗口关闭即结束, 与原 ShowDialog 语义一致。
+# ---------- V0.2.3: 全局热键 Ctrl+Alt+H 唤回窗口 ----------
+# 本机壳层对该窗口的任务栏点击恢复全组合皆坏(8 组对照实测, 见 ledger 16);
+# 热键走应用侧 RegisterHotKey + WM_HOTKEY, 不依赖壳层, 最小化/失焦都能唤回。
+# 坑: WindowInteropHelper.Handle 不强制创建句柄 —— 窗口未 Show 时 Handle=0, RegisterHotKey 必败;
+# 热键改在泵启动后的 BeginInvoke(Background) 里注册, 句柄届时已有效。
+# T1 实验: 移除预 Show() —— probe9 对照(无预 Show+Run)点击恢复胜, hub 预 Show+Run 败; 验证预 Show 是否真凶
+# $window.Show()
+# ---------- V0.2.3: 全局热键 Ctrl+Alt+H 唤回窗口 ----------
+# 本机壳层对该窗口的任务栏点击恢复全组合皆坏(8 组对照实测, 见 ledger 16);
+# 热键走应用侧 RegisterHotKey + WM_HOTKEY, 不依赖壳层, 最小化/失焦都能唤回。
+# 坑: Application.Run 之前注册热键(含 AddHook)会污染 PS 方法绑定器, 使 Run($window)
+# 误报"无法将空值转换为 IntPtr"(V0.2.3 二分实测) → 挂 Loaded, 泵启动后再注册。
+$window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
+    try {
+        Add-Type -Namespace Win32 -Name HubHotkey -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+[DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
+'@
+        $script:hotkeyHwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
+        $reg = [Win32.HubHotkey]::RegisterHotKey($script:hotkeyHwnd, 1, 0x0003, 0x48)   # MOD_CONTROL|MOD_ALT + 'H'
+        HubLog ("hotkey registered=" + $reg + " hwnd=" + $script:hotkeyHwnd)
+        # 坑: HwndSource.AddHook 的 PS 委托会被原生消息链每消息回调, 封送崩整个进程
+        # (V0.2.3 实测 WER PowerShell crash, 注册后 ~15s 死); 改轮询 GetAsyncKeyState 边缘检测
+        $script:hotkeyDown = $false
+        $poll = New-Object System.Windows.Threading.DispatcherTimer
+        $poll.Interval = New-Object System.TimeSpan(0,0,0,0,150)
+        $poll.Add_Tick({
+            try {
+                $down = (([Win32.HubHotkey]::GetAsyncKeyState(0x48) -band 1) -ne 0) -and
+                        (([Win32.HubHotkey]::GetAsyncKeyState(0xA2) -band 1) -ne 0) -and
+                        (([Win32.HubHotkey]::GetAsyncKeyState(0xA4) -band 1) -ne 0)
+                if ($down -and -not $script:hotkeyDown) {
+                    $script:hotkeyDown = $true
+                    $window.Show()
+                    $window.WindowState = [System.Windows.WindowState]::Normal
+                    $window.Activate()
+                    $window.Topmost = $true; $window.Topmost = $false
+                    HubLog 'hotkey recall fired'
+                } elseif (-not $down) {
+                    $script:hotkeyDown = $false
+                }
+            } catch {}
+        })
+        $poll.Start()
+    } catch { HubLog ("hotkey EX: " + $_.Exception.Message) }
+}) | Out-Null
+
+$app = New-Object System.Windows.Application
+$app.Run($window)
