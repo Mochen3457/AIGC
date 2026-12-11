@@ -302,28 +302,28 @@ function Test-Port([int]$port) {
 }
 # V0.2.3 卡顿根治(二): 死端口探测必撞 300ms 上限(localhost 死端口不回 RST), 周期 tick 不可等;
 # 改异步探测: BeginConnect 不等, 下 tick 查 IsCompleted (tick 零等待成本); 点击/启动仍走同步 Test-Port
+# V0.2.4: 去掉 resolved 短路缓存 —— 旧版端口态首次解析后冻住永不重探, 致 Waiting/Running
+# 卡死与停止/重启时胶囊乱跳 (用户实机 bug); 现每 tick 消费上轮结果后立即起新一轮探测
 $script:portState = @{}
 function Test-PortAsync([int]$port) {
     $st = $script:portState[$port]
-    if ($st -and $st.resolved) { return $st.result }
-    if (-not $st) {
+    $result = $null
+    if ($st) {
+        if ($st.ar.IsCompleted) {
+            try { $result = [bool]$st.c.Connected } catch { $result = $false }
+            try { $st.c.Close() } catch {}
+        } elseif (((Get-Date) - $st.started).TotalMilliseconds -gt 1200) {
+            $result = $false
+            try { $st.c.Close() } catch {}
+        }
+        $script:portState[$port] = $null
+    }
+    try {
         $c = New-Object System.Net.Sockets.TcpClient
         $ar = $c.BeginConnect('127.0.0.1', $port, $null, $null)
-        $script:portState[$port] = @{c=$c; ar=$ar; resolved=$false; result=$false; started=(Get-Date)}
-        return $null
-    }
-    if ($st.ar.IsCompleted) {
-        $st.resolved = $true
-        try { $st.result = [bool]$st.c.Connected } catch { $st.result = $false }
-        try { $st.c.Close() } catch {}
-        return $st.result
-    }
-    if (((Get-Date) - $st.started).TotalMilliseconds -gt 1200) {
-        $st.resolved = $true; $st.result = $false
-        try { $st.c.Close() } catch {}
-        return $st.result
-    }
-    return $null
+        $script:portState[$port] = @{c=$c; ar=$ar; started=(Get-Date)}
+    } catch {}
+    return $result
 }
 function Test-ModelRunning {
     # 端口在听 OR 服务进程存在 (服务器启动头几秒还没绑端口, 进程检测兜底)
@@ -373,9 +373,11 @@ function Get-RunningCards([switch]$Sync) {
         $p80 = $script:lastP80
     }
     $sig = ("{0}{1}" -f $p81, $p80)
-    if (($p81 -or $p80) -and (($script:cardMap -eq $null) -or ($sig -ne $script:lastPortSig))) {
+    # V0.2.4: sig 变化必更新 (旧版仅刷新分支内更新, 端口落下时 sig 不更新致边缘错判);
+    # 映射仅在端口态变化且有端口在听时刷新 (CIM 边缘触发不变)
+    if ($sig -ne $script:lastPortSig) {
         $script:lastPortSig = $sig
-        Refresh-CardMap
+        if (($p81 -or $p80) -or ($script:cardMap -eq $null)) { Refresh-CardMap }
     }
     if ($p81 -and $script:cardMap) { $set[$script:cardMap[8100]] = $true }
     if ($p80 -and $script:cardMap) { $set[$script:cardMap[8000]] = $true }
@@ -674,6 +676,8 @@ $window.FindName('stopBtn').Add_MouseLeftButtonDown({
             Show-HintTemp '没有模型在运行'
         } else {
             Stop-Models
+            # V0.2.4: 主动停止后清空 waiting 残留 (旧版 waiting 卡住致胶囊 Running->Waiting 乱跳)
+            foreach ($k in @($script:waitingCards.Keys)) { $script:waitingCards.Remove($k) }
             Show-HintTemp '已停止模型服务, 启动台保留'
             Update-RunningBadges -Sync
         }
